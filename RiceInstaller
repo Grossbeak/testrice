@@ -26,6 +26,7 @@ CNC=$(tput sgr0)       # Reset colors
 # Global vars
 backup_folder=~/.RiceBackup
 ERROR_LOG="$HOME/RiceError.log"
+dotfiles_dir=""
 
 # Logo
 logo() {
@@ -454,32 +455,27 @@ install_aur_dependencies() {
     sleep 3
 }
 
-clone_dotfiles() {
+setup_local_dotfiles() {
     clear
-    logo "Downloading dotfiles"
-    repo_url="https://github.com/gh0stzk/dotfiles"
-    repo_dir="$HOME/dotfiles"
-    timestamp=$(date +"%Y%m%d-%H%M%S")
-    sleep 3
+    logo "Setting up local dotfiles"
+    sleep 2
 
-    # Handle existing repository
-    if [ -d "$repo_dir" ]; then
-        backup_dir="${repo_dir}_$timestamp"
-        printf "%b\n" "${BLD}${CYE}Existing repository found - renaming to: ${CBL}${backup_dir}${CNC}"
-
-        mv -v "$repo_dir" "$backup_dir"
-    fi
-
-    # Clone new repository
-    printf "%b\n" "${BLD}${CYE}Cloning dotfiles from: ${CBL}${repo_url}${CNC}"
-    if git clone --depth=1 "$repo_url" "$repo_dir" >> "$ERROR_LOG" 2>&1; then
-        printf "%b\n\n" "${BLD}${CGR}Dotfiles cloned successfully!${CNC}"
-    else
-        log_error "Repository clone failed"
-        printf "%b\n" "${BLD}${CRE}Clone failed! Check ${CYE}$ERROR_LOG${CNC}"
+    # Get the directory where RiceInstaller is located
+    script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+    
+    # Check if we're in the right directory structure
+    if [ ! -d "$script_dir/config" ] || [ ! -d "$script_dir/home" ]; then
+        printf "%b\n" "${BLD}${CRE}Error: RiceInstaller must be run from the dotfiles directory!${CNC}"
+        printf "%b\n" "${BLD}${CYE}Make sure RiceInstaller is in the same directory as 'config' and 'home' folders${CNC}"
         return 1
     fi
 
+    # Set the dotfiles directory to the current location
+    dotfiles_dir="$script_dir"
+    
+    printf "%b\n" "${BLD}${CGR}Using local dotfiles from: ${CBL}${dotfiles_dir}${CNC}"
+    printf "%b\n" "${BLD}${CGR}No need to clone repository - using local files${CNC}"
+    
     sleep 3
 }
 
@@ -610,7 +606,7 @@ install_dotfiles() {
         fi
     }
 
-    config_source="$HOME/dotfiles/config"
+    config_source="$dotfiles_dir/config"
     for config_dir in "$config_source"/*; do
         dir_name=$(basename "$config_dir")
 
@@ -624,7 +620,7 @@ install_dotfiles() {
 
     # Copy miscellaneous components
     for item in applications asciiart fonts startup-page bin; do
-        source_path="$HOME/dotfiles/misc/$item"
+        source_path="$dotfiles_dir/misc/$item"
         target_path="$HOME/.local/share/"
         [ "$item" = "bin" ] && target_path="$HOME/.local/"
 
@@ -639,7 +635,7 @@ install_dotfiles() {
         if [ -n "$firefox_profile" ]; then
             mkdir -p "$firefox_profile/chrome" 2>> "$ERROR_LOG"
 
-            for item in "$HOME/dotfiles/misc/firefox/"*; do
+            for item in "$dotfiles_dir/misc/firefox/"*; do
                 if [ -e "$item" ]; then
                     item_name=$(basename "$item")
                     target="$firefox_profile"
@@ -676,7 +672,7 @@ install_dotfiles() {
     fi
 
     # Copy remaining files
-    for file in "$HOME/dotfiles/home/.zshrc" "$HOME/dotfiles/home/.gtkrc-2.0" "$HOME/dotfiles/home/.icons"; do
+    for file in "$dotfiles_dir/home/.zshrc" "$dotfiles_dir/home/.gtkrc-2.0" "$dotfiles_dir/home/.icons"; do
         copy_files "$file" "$HOME/"
     done
 
@@ -701,7 +697,7 @@ install_dotfiles() {
         sudo mkdir -p /etc/pacman.d/hooks
     fi
 
-    if sudo cp "$HOME/dotfiles/misc/polybar-update.hook" /etc/pacman.d/hooks; then
+    if sudo cp "$dotfiles_dir/misc/polybar-update.hook" /etc/pacman.d/hooks; then
         printf "%s%sPacman hook copied successfully!%s\n" "$BLD" "$CGR" "$CNC"
     else
         log_error "Failed to copy pacman hook :("
@@ -717,10 +713,10 @@ install_cursor() {
     printf "%s%s Installing cursor theme...%s\n\n" "$BLD" "$CBL" "$CNC"
     sleep 2
 
-    # Check if cursor directory exists
-    cursor_dir="$HOME/.config/cursors"
+    # Check if cursor directory exists in local dotfiles
+    cursor_dir="$dotfiles_dir/config/cursors"
     if [ ! -d "$cursor_dir" ]; then
-        printf "%b\n" "${BLD}${CRE}Cursor directory not found!${CNC}"
+        printf "%b\n" "${BLD}${CRE}Cursor directory not found in local dotfiles!${CNC}"
         return 1
     fi
 
@@ -1024,7 +1020,7 @@ install_dependencies
 install_gh0stzk_dependencies
 install_chaotic_dependencies
 install_aur_dependencies
-clone_dotfiles
+setup_local_dotfiles
 
 backup_existing_config
 install_dotfiles
