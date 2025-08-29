@@ -1,0 +1,126 @@
+#!/bin/sh
+# =============================================================
+# Author:  gh0stzk
+# Modified by: [Your Name]
+# Date:    [Current Date]
+#
+# AnimateWall - Animated Wallpaper for BSPWM with pause on fullscreen
+# =============================================================
+
+VIDEO_PID_FILE="/tmp/animatewall_pids.txt"
+
+start() {
+    video_path="$1"
+
+    case "$video_path" in
+        *.mp4|*.mkv|*.gif) ;;
+        *)
+            echo "[-] The file does not have a valid video extension"
+            exit 1
+        ;;
+    esac
+
+    gcd() {
+        a="$1" b="$2"
+        while [ "$b" -ne 0 ]; do
+            temp="$b"
+            b=$((a % b))
+            a=$temp
+        done
+        echo "$a"
+    }
+
+    # Clear previous PIDs
+    > "$VIDEO_PID_FILE"
+
+    SCREENS=$(xrandr | grep -Eo '[0-9]+x[0-9]+\+[0-9]+\+[0-9]+')
+
+    for geometry in $SCREENS; do
+        resolution=$(echo "$geometry" | cut -d'+' -f1)
+        width=$(echo "$resolution" | cut -d'x' -f1)
+        height=$(echo "$resolution" | cut -d'x' -f2)
+
+        g=$(gcd "$width" "$height")
+        aspect_width=$((width / g))
+        aspect_height=$((height / g))
+
+        case "${aspect_width}:${aspect_height}" in
+            "8:5") videoaspect="16:10" ;;
+            "4:3") videoaspect="4:3" ;;
+            "16:9") videoaspect="16:9" ;;
+            "21:9") videoaspect="21:9" ;;
+            *) videoaspect="${aspect_width}:${aspect_height}" ;;
+        esac
+
+        xwinwrap -g "$geometry" -un -fdt -ni -b -nf \
+            -- mpv --hwdec=auto -vo x11 --no-audio --no-border --no-config \
+            --no-window-dragging --no-input-default-bindings --no-osd-bar \
+            --no-sub --loop -wid WID \
+            --video-aspect-override="$videoaspect" --video-scale-x=1 --video-scale-y=1 \
+            "$video_path" > /dev/null 2>&1 &
+        echo "$!" >> "$VIDEO_PID_FILE"
+    done
+
+    # Start the fullscreen checker in the background
+    check_fullscreen &
+    echo "$!" >> "$VIDEO_PID_FILE"
+}
+
+stop() {
+    if [ -f "$VIDEO_PID_FILE" ]; then
+        while read -r pid; do
+            kill "$pid" 2>/dev/null
+        done < "$VIDEO_PID_FILE"
+        rm -f "$VIDEO_PID_FILE"
+    fi
+}
+
+check_fullscreen() {
+    while true; do
+        # Get the currently focused window
+        active_window=$(xprop -root _NET_ACTIVE_WINDOW | awk '{print $5}')
+        
+        if [ "$active_window" != "0x0" ]; then
+            # Check if the window is in fullscreen state
+            is_fullscreen=$(xprop -id "$active_window" _NET_WM_STATE | grep -q "_NET_WM_STATE_FULLSCREEN" && echo "1" || echo "0")
+            
+            if [ "$is_fullscreen" = "1" ]; then
+                # Pause all mpv instances
+                pkill -STOP -f "mpv.*-wid"
+            else
+                # Resume all mpv instances
+                pkill -CONT -f "mpv.*-wid"
+            fi
+        fi
+        sleep 1
+    done
+}
+
+print_help() {
+    echo "Usage: AnimatedWall [--start] [--stop] video_path"
+    echo "    --start   Start playback of video file."
+    echo "    --stop    Stop active playback."
+}
+
+if [ "$#" -eq 0 ]; then
+    print_help
+    exit 1
+fi
+
+while [ "$#" -gt 0 ]; do
+    case $1 in
+        --start)
+            shift
+            start "$1"
+            shift
+            ;;
+        --stop)
+            shift
+            stop
+            ;;
+        *)
+            echo "Unknown parameter: $1"
+            exit 1
+            ;;
+    esac
+done

@@ -1,0 +1,68 @@
+#!/bin/sh
+# =================================================================
+# Author:      gh0stzk
+# Repository:  https://github.com/gh0stzk/dotfiles
+# Created:     25.04.2025 15:25:47
+#
+# Description:
+#   Generate interactive EWW widgets for workspace management
+#   in BSPWM (z0mbi3 Rice)
+#
+# Copyright (C) 2021-2025 gh0stzk <z0mbi3.zk@protonmail.com>
+# Licensed under GPL-3.0 license
+# =================================================================
+
+# Checks if a list ($1) contains an element ($2)
+contains() {
+    echo "$1" | grep -qw "$2" && echo 1 || echo 0
+}
+
+print_workspaces() {
+    buf=""
+    # Получаем все рабочие столы на мониторе (сортировка по номерам)
+    desktops=$(bspc query -D --names --monitor $1 | sort -V)
+    focused_desktop=$(bspc query -D -d .active --names --monitor $1)
+    occupied_desktops=$(bspc query -D -d .occupied --names --monitor $1)
+    
+    # Жёсткое сопоставление номеров и букв
+    declare -A letters_map=(
+        ["1"]="Q" ["2"]="W" ["3"]="E" ["4"]="A" ["5"]="S"
+        ["6"]="D" ["7"]="Z" ["8"]="X" ["9"]="C" ["10"]="V"
+    )
+
+    for d in $desktops; do
+        # Проверяем нужно ли отображать этот стол
+        is_occupied=false
+        for occupied in $occupied_desktops; do
+            [[ "$occupied" == "$d" ]] && is_occupied=true
+        done
+        
+        if [[ "$focused_desktop" != "$d" ]] && [[ "$is_occupied" == false ]]; then
+            continue  # Пропускаем неактивные пустые столы
+        fi
+
+        letter="${letters_map[$d]}"
+        
+        if [[ "$focused_desktop" == "$d" ]]; then
+            # Активный рабочий стол
+            label="$letter"
+            class="workspace-focused"
+        else
+            # Неактивный, но с окнами
+            label=$(echo "$letter" | tr '[:upper:]' '[:lower:]')
+            class="workspace-occupied"
+        fi
+
+        buf="${buf}(eventbox :cursor \"pointer\" (button :class \"$class\" :onclick \"bspc desktop -f $d\" \"$label\"))"
+    done
+
+    echo "(box :orientation \"v\" :class \"works\" :halign \"center\" :valign \"center\" :vexpand true :hexpand true $buf)"
+}
+
+# Initial print
+print_workspaces $1
+
+# Listen to bspwm changes
+bspc subscribe desktop node_transfer | while read -r _ ; do
+    print_workspaces $1
+done

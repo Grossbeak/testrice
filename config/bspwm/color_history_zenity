@@ -1,0 +1,87 @@
+#!/bin/bash
+
+# Проверка установки CopyQ
+check_copyq_installed() {
+    if ! command -v copyq &> /dev/null; then
+        echo "Ошибка: CopyQ не установлен."
+        echo "Установите его командой:"
+        echo "  sudo pacman -S copyq    # Для Arch Linux"
+        echo "  sudo apt install copyq  # Для Debian/Ubuntu"
+        exit 1
+    fi
+}
+
+# Проверка поддержки цветов терминала
+check_terminal_colors() {
+    if [ "$(tput colors)" -lt 256 ]; then
+        echo "Ваш терминал не поддерживает 256 цветов"
+        exit 1
+    fi
+}
+
+# Проверка, запущен ли CopyQ
+check_copyq_running() {
+    if ! pgrep copyq >/dev/null; then
+        echo "CopyQ не запущен. Запустите его командой:"
+        echo "  copyq &"
+        exit 1
+    fi
+}
+
+# Функция для отображения цветной истории
+show_colors() {
+    local history_file="$HOME/.xcolor_history"
+    [ ! -f "$history_file" ] && return
+    
+    while IFS= read -r line; do
+        hex=$(grep -o '#[0-9a-fA-F]\{6\}' <<< "$line")
+        [ -z "$hex" ] && continue
+        
+        # Конвертируем HEX в RGB
+        r=$((0x${hex:1:2}))
+        g=$((0x${hex:3:2}))
+        b=$((0x${hex:5:2}))
+        
+        # Выводим цветную строку
+        printf "\e[48;2;%d;%d;%dm      \e[0m \e[38;2;%d;%d;%dm%s\e[0m\n" \
+            "$r" "$g" "$b" "$r" "$g" "$b" "$line"
+    done < "$history_file"
+}
+
+# Основной скрипт
+main() {
+    check_copyq_installed
+    check_terminal_colors
+    check_copyq_running
+
+    clear
+    echo -e "\n\e[1mВыберите цвет (Enter - копировать, Esc - выход):\e[0m\n"
+
+    # Выбор цвета через fzf
+    selected=$(show_colors | fzf --ansi --height 80% --reverse)
+
+    # Копирование выбранного цвета
+    if [ -n "$selected" ]; then
+        hex=$(grep -o '#[0-9a-fA-F]\{6\}' <<< "$selected")
+        
+        # Копируем в CopyQ (добавляем в историю и делаем активным)
+        if copyq add "$hex" && copyq select 0; then
+            r=$((0x${hex:1:2}))
+            g=$((0x${hex:3:2}))
+            b=$((0x${hex:5:2}))
+            echo -e "\nСкопирован: \e[38;2;${r};${g};${b}m${hex}\e[0m"
+            echo "Цвет теперь в буфере обмена!"
+        else
+            echo -e "\nНе удалось скопировать в буфер обмена"
+        fi
+    else
+        echo -e "\nЦвет не выбран"
+    fi
+
+    read -rp "Нажмите Enter для выхода..."
+    # Добавьте эту строку для выхода из скрипта после нажатия Enter
+    exit 0
+}
+
+# Запуск главной функции
+main
