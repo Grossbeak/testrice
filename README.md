@@ -50,16 +50,12 @@ chmod +x RiceInstaller
 ./RiceInstaller
 ```
 
-**📋 Перед использованием:**
-1. **Измените YOUR_USERNAME** в команде выше на ваше реальное имя пользователя GitHub
-2. **Или используйте прямую ссылку** на ваш репозиторий
-3. **См. SETUP_INSTRUCTIONS.md** для подробной настройки
 
 ### Ручная установка
 
 ```bash
 # Клонировать репозиторий
-git clone https://github.com/YOUR_USERNAME/dotfiles.git
+git clone https://github.com/Grossbeak/testrice
 cd dotfiles
 
 # Скопировать конфигурации
