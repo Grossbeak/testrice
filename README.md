@@ -40,8 +40,8 @@ dotfiles/
 **Этот репозиторий содержит кастомизированные dotfiles!**
 
 ```bash
-# Скачать установщик (ЗАМЕНИТЕ YOUR_USERNAME на ваше имя пользователя GitHub!)
-curl -LO https://raw.githubusercontent.com/YOUR_USERNAME/dotfiles/main/RiceInstaller
+# Скачать установщик
+curl -LO https://raw.githubusercontent.com/Grossbeak/testrice/main/RiceInstaller
 
 # Дать права на выполнение
 chmod +x RiceInstaller
